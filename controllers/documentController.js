@@ -1,202 +1,99 @@
 const Document = require('../models/Document');
 const User = require('../models/User');
 
-const createDocument = async (req, res) => {
-  try {
-    const document = await Document.create({
-      title: req.body.title || 'Untitled Document',
-      content: '',
-      owner: req.user._id,
-    });
-
-    res.status(201).json(document);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
 const getDocuments = async (req, res) => {
-  try {
-    const ownedDocuments = await Document.find({
-      owner: req.user._id,
-    });
+  const ownedDocuments = await Document.find({ owner: req.user._id });
+  const sharedDocuments = await Document.find({
+    'sharedWith.user': req.user._id,
+  });
 
-    const sharedDocuments = await Document.find({
-      'sharedWith.user': req.user._id,
-    });
-
-    res.json({
-      ownedDocuments,
-      sharedDocuments,
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+  res.json({ ownedDocuments, sharedDocuments });
 };
 
 const getDocumentById = async (req, res) => {
-  try {
-    const document = await Document.findById(req.params.id);
+  const doc = await Document.findById(req.params.id);
+  if (!doc) return res.status(404).json({ message: 'Document not found' });
 
-    if (!document) {
-      return res.status(404).json({
-        message: 'Document not found',
-      });
-    }
+  // Check permissions
+  if (
+    !doc.owner.equals(req.user._id) &&
+    !doc.sharedWith.some((s) => s.user.equals(req.user._id))
+  )
+    return res.status(403).json({ message: 'Access denied' });
 
-    const isOwner =
-      document.owner.toString() === req.user._id.toString();
+  res.json(doc);
+};
 
-    const isShared = document.sharedWith.some(
-      share =>
-        share.user.toString() === req.user._id.toString()
-    );
-
-    if (!isOwner && !isShared) {
-      return res.status(403).json({
-        message: 'Access denied',
-      });
-    }
-
-    res.json(document);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+const createDocument = async (req, res) => {
+  const doc = await Document.create({
+    title: req.body.title || 'Untitled Document',
+    owner: req.user._id,
+    content: {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [],
+        },
+      ],
+    },
+    sourceType: 'editor',
+  });
+  res.status(201).json(doc);
 };
 
 const updateDocument = async (req, res) => {
-  try {
-    const document = await Document.findById(req.params.id);
+  const doc = await Document.findById(req.params.id);
+  if (!doc) return res.status(404).json({ message: 'Document not found' });
 
-    if (!document) {
-      return res.status(404).json({
-        message: 'Document not found',
-      });
-    }
+  // Check permissions
+  if (
+    !doc.owner.equals(req.user._id) &&
+    !doc.sharedWith.some((s) => s.user.equals(req.user._id) && s.permission === 'edit')
+  )
+    return res.status(403).json({ message: 'Access denied' });
 
-    const isOwner =
-      document.owner.toString() === req.user._id.toString();
+  doc.title = req.body.title;
+  doc.content = req.body.content;
+  await doc.save();
 
-    const canEdit = document.sharedWith.some(
-      share =>
-        share.user.toString() === req.user._id.toString() &&
-        share.permission === 'edit'
-    );
-
-    if (!isOwner && !canEdit) {
-      return res.status(403).json({
-        message: 'No edit permission',
-      });
-    }
-
-    document.title =
-      req.body.title ?? document.title;
-
-    document.content =
-      req.body.content ?? document.content;
-
-    const updated = await document.save();
-
-    res.json(updated);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+  res.json(doc);
 };
 
 const deleteDocument = async (req, res) => {
-  try {
-    const document = await Document.findById(req.params.id);
+  const doc = await Document.findById(req.params.id);
+  if (!doc) return res.status(404).json({ message: 'Document not found' });
 
-    if (!document) {
-      return res.status(404).json({
-        message: 'Document not found',
-      });
-    }
+  if (!doc.owner.equals(req.user._id))
+    return res.status(403).json({ message: 'Access denied' });
 
-    if (
-      document.owner.toString() !== req.user._id.toString()
-    ) {
-      return res.status(403).json({
-        message: 'Only owner can delete',
-      });
-    }
-
-    await document.deleteOne();
-
-    res.json({
-      message: 'Document deleted',
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+  await doc.remove();
+  res.json({ message: 'Document deleted' });
 };
 
 const shareDocument = async (req, res) => {
-  try {
-    const { email, permission } = req.body;
+  const { email, permission } = req.body;
+  const doc = await Document.findById(req.params.id);
+  if (!doc) return res.status(404).json({ message: 'Document not found' });
 
-    const document = await Document.findById(req.params.id);
+  if (!doc.owner.equals(req.user._id))
+    return res.status(403).json({ message: 'Only owner can share' });
 
-    if (!document) {
-      return res.status(404).json({
-        message: 'Document not found',
-      });
-    }
+  const userToShare = await User.findOne({ email });
+  if (!userToShare) return res.status(404).json({ message: 'User not found' });
 
-    if (
-      document.owner.toString() !== req.user._id.toString()
-    ) {
-      return res.status(403).json({
-        message: 'Only owner can share',
-      });
-    }
+  const existing = doc.sharedWith.find((s) => s.user.equals(userToShare._id));
+  if (existing) existing.permission = permission;
+  else doc.sharedWith.push({ user: userToShare._id, permission });
 
-    const user = await User.findOne({ email });
-
-    if (!user) {
-      return res.status(404).json({
-        message: 'User not found',
-      });
-    }
-
-    if (
-      user._id.toString() === req.user._id.toString()
-    ) {
-      return res.status(400).json({
-        message: 'Cannot share with yourself',
-      });
-    }
-
-    const alreadyShared = document.sharedWith.find(
-      item =>
-        item.user.toString() === user._id.toString()
-    );
-
-    if (alreadyShared) {
-      return res.status(400).json({
-        message: 'Already shared',
-      });
-    }
-
-    document.sharedWith.push({
-      user: user._id,
-      permission: permission || 'read',
-    });
-
-    await document.save();
-
-    res.json({
-      message: 'Document shared successfully',
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+  await doc.save();
+  res.json({ message: 'Document shared', document: doc });
 };
 
 module.exports = {
-  createDocument,
   getDocuments,
   getDocumentById,
+  createDocument,
   updateDocument,
   deleteDocument,
   shareDocument,
