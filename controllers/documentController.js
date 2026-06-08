@@ -1,6 +1,7 @@
 const Document = require('../models/Document');
 const User = require('../models/User');
 
+// Fetch documents owned by the current user and documents shared with them.
 const getDocuments = async (req, res) => {
   const ownedDocuments = await Document.find({ owner: req.user._id });
   const sharedDocuments = await Document.find({
@@ -10,11 +11,12 @@ const getDocuments = async (req, res) => {
   res.json({ ownedDocuments, sharedDocuments });
 };
 
+// Return a single document if the requesting user owns it or has been shared access.
 const getDocumentById = async (req, res) => {
   const doc = await Document.findById(req.params.id);
   if (!doc) return res.status(404).json({ message: 'Document not found' });
 
-  // Check permissions
+  // Check view permissions.
   if (
     !doc.owner.equals(req.user._id) &&
     !doc.sharedWith.some((s) => s.user.equals(req.user._id))
@@ -24,6 +26,7 @@ const getDocumentById = async (req, res) => {
   res.json(doc);
 };
 
+// Create a new document owned by the authenticated user.
 const createDocument = async (req, res) => {
   const doc = await Document.create({
     title: req.body.title || 'Untitled Document',
@@ -42,11 +45,11 @@ const createDocument = async (req, res) => {
   res.status(201).json(doc);
 };
 
+// Update a document when the user owns it or has edit permission.
 const updateDocument = async (req, res) => {
   const doc = await Document.findById(req.params.id);
   if (!doc) return res.status(404).json({ message: 'Document not found' });
 
-  // Check permissions
   if (
     !doc.owner.equals(req.user._id) &&
     !doc.sharedWith.some((s) => s.user.equals(req.user._id) && s.permission === 'edit')
@@ -60,6 +63,7 @@ const updateDocument = async (req, res) => {
   res.json(doc);
 };
 
+// Delete a document only if the authenticated user is the owner.
 const deleteDocument = async (req, res) => {
   const doc = await Document.findById(req.params.id);
   if (!doc) return res.status(404).json({ message: 'Document not found' });
@@ -71,6 +75,7 @@ const deleteDocument = async (req, res) => {
   res.json({ message: 'Document deleted' });
 };
 
+// Share a document with another user by email, assigning read or edit permission.
 const shareDocument = async (req, res) => {
   const { email, permission } = req.body;
   const doc = await Document.findById(req.params.id);

@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 
+// Document schema stores content, ownership, and sharing information.
 const documentSchema = new mongoose.Schema(
   {
     title: { type: String, required: true },
@@ -11,7 +12,11 @@ const documentSchema = new mongoose.Schema(
         permission: { type: String, enum: ['read', 'edit'], default: 'read' },
       },
     ],
-    sourceType: { type: String, enum: ['editor', 'txt', 'md', 'docx'], default: 'editor' },
+    sourceType: {
+      type: String,
+      enum: ['editor', 'txt', 'md', 'docx'],
+      default: 'editor',
+    },
   },
   { timestamps: true }
 );

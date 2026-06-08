@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
+// Protect routes by verifying a JWT from the Authorization header.
 const protect = async (req, res, next) => {
   let token;
   if (
@@ -16,6 +17,7 @@ const protect = async (req, res, next) => {
       res.status(401).json({ message: 'Not authorized, token failed' });
     }
   }
+
   if (!token) {
     res.status(401).json({ message: 'Not authorized, no token' });
   }

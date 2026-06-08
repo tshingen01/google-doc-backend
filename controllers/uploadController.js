@@ -6,6 +6,7 @@ const mammoth = require('mammoth');
 
 const Document = require('../models/Document');
 
+// Import a supported file and create a new document from its contents.
 const importDocument = async (req, res) => {
   try {
     if (!req.file) {
@@ -22,31 +23,21 @@ const importDocument = async (req, res) => {
 
     switch (extension) {
       case '.txt': {
-        const text = await fs.readFile(
-          req.file.path,
-          'utf8'
-        );
-
+        const text = await fs.readFile(req.file.path, 'utf8');
         content = `<p>${text.replace(/\n/g, '<br/>')}</p>`;
         break;
       }
 
       case '.md': {
-        const markdown = await fs.readFile(
-          req.file.path,
-          'utf8'
-        );
-
+        const markdown = await fs.readFile(req.file.path, 'utf8');
         content = marked(markdown);
         break;
       }
 
       case '.docx': {
-        const result =
-          await mammoth.convertToHtml({
-            path: req.file.path,
-          });
-
+        const result = await mammoth.convertToHtml({
+          path: req.file.path,
+        });
         content = result.value;
         break;
       }
@@ -58,13 +49,12 @@ const importDocument = async (req, res) => {
     }
 
     const document = await Document.create({
-      title: path.parse(
-        req.file.originalname
-      ).name,
+      title: path.parse(req.file.originalname).name,
       content,
       owner: req.user._id,
     });
 
+    // Remove the temporary upload file after conversion.
     await fs.unlink(req.file.path);
 
     res.status(201).json(document);

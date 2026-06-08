@@ -5,6 +5,7 @@ const upload = require('../middleware/uploadMiddleware');
 const { protect } = require('../middleware/authMiddleware');
 const { importDocument } = require('../controllers/uploadController');
 
+// Upload/import a supported file and create a new document.
 router.post(
   '/import',
   protect,

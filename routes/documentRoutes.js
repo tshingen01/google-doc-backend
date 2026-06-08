@@ -12,6 +12,7 @@ const {
 
 const { protect } = require('../middleware/authMiddleware');
 
+// All document routes require authentication.
 router.use(protect);
 
 router.route('/')
@@ -23,6 +24,7 @@ router.route('/:id')
   .put(updateDocument)
   .delete(deleteDocument);
 
+// Share a document with another user.
 router.post('/:id/share', shareDocument);
 
 module.exports = router;

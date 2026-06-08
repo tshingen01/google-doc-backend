@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 
+// Generate a JWT token for an authenticated user.
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 };
@@ -10,7 +11,8 @@ const generateToken = (id) => {
 // @access Public
 const loginUser = async (req, res) => {
   const { email, password } = req.body;
-  
+
+  // Find user by email and validate password.
   const user = await User.findOne({ email });
   if (user && (await user.matchPassword(password))) {
     res.json({

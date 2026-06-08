@@ -6,6 +6,7 @@ const bcrypt = require('bcryptjs');
 
 connectDB();
 
+// Seed initial users for testing or local development.
 const seedUsers = async () => {
   try {
     await User.deleteMany();
