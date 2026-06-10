@@ -12,6 +12,10 @@ const generateToken = (id) => {
 const loginUser = async (req, res) => {
   const { email, password } = req.body;
 
+  if (!email || !password) {
+    return res.status(400).json({ message: 'Email and password are required' });
+  }
+
   // Find user by email and validate password.
   const user = await User.findOne({ email });
   if (user && (await user.matchPassword(password))) {

@@ -48,10 +48,17 @@ const importDocument = async (req, res) => {
         });
     }
 
+    const sourceTypeMap = {
+      '.txt': 'txt',
+      '.md': 'md',
+      '.docx': 'docx',
+    };
+
     const document = await Document.create({
       title: path.parse(req.file.originalname).name,
       content,
       owner: req.user._id,
+      sourceType: sourceTypeMap[extension] || 'editor',
     });
 
     // Remove the temporary upload file after conversion.
@@ -59,6 +66,9 @@ const importDocument = async (req, res) => {
 
     res.status(201).json(document);
   } catch (error) {
+    if (req.file?.path) {
+      await fs.unlink(req.file.path).catch(() => {});
+    }
     res.status(500).json({
       message: error.message,
     });

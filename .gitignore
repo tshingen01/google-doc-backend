@@ -4,3 +4,7 @@ package-lock.json
 npm-shrinkwrap.json
 *.log
 *.gz
+
+# env and uploads
+.env
+uploads/

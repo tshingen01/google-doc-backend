@@ -31,15 +31,7 @@ const createDocument = async (req, res) => {
   const doc = await Document.create({
     title: req.body.title || 'Untitled Document',
     owner: req.user._id,
-    content: {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [],
-        },
-      ],
-    },
+    content: req.body.content ?? '',
     sourceType: 'editor',
   });
   res.status(201).json(doc);
@@ -56,8 +48,8 @@ const updateDocument = async (req, res) => {
   )
     return res.status(403).json({ message: 'Access denied' });
 
-  doc.title = req.body.title;
-  doc.content = req.body.content;
+  if (req.body.title !== undefined) doc.title = req.body.title;
+  if (req.body.content !== undefined) doc.content = req.body.content;
   await doc.save();
 
   res.json(doc);
@@ -71,13 +63,22 @@ const deleteDocument = async (req, res) => {
   if (!doc.owner.equals(req.user._id))
     return res.status(403).json({ message: 'Access denied' });
 
-  await doc.remove();
+  await Document.findByIdAndDelete(req.params.id);
   res.json({ message: 'Document deleted' });
 };
 
 // Share a document with another user by email, assigning read or edit permission.
 const shareDocument = async (req, res) => {
-  const { email, permission } = req.body;
+  const { email, permission = 'read' } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ message: 'Email is required' });
+  }
+
+  if (!['read', 'edit'].includes(permission)) {
+    return res.status(400).json({ message: 'Permission must be read or edit' });
+  }
+
   const doc = await Document.findById(req.params.id);
   if (!doc) return res.status(404).json({ message: 'Document not found' });
 
@@ -86,6 +87,10 @@ const shareDocument = async (req, res) => {
 
   const userToShare = await User.findOne({ email });
   if (!userToShare) return res.status(404).json({ message: 'User not found' });
+
+  if (userToShare._id.equals(req.user._id)) {
+    return res.status(400).json({ message: 'Cannot share a document with yourself' });
+  }
 
   const existing = doc.sharedWith.find((s) => s.user.equals(userToShare._id));
   if (existing) existing.permission = permission;
